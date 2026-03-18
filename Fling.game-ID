@@ -1,0 +1,100 @@
+local L_1_ = game:GetService("UserInputService")
+local L_2_ = game:GetService("Players").LocalPlayer
+local L_3_ = L_2_:WaitForChild("PlayerGui")
+local L_Local = game:GetService("LocalizationService")
+
+-- [1] NGÔN NGỮ
+local L_Region = L_Local.RobloxLocaleId
+local IsVN = (L_Region == "vi-vn")
+local Text_Active = IsVN and "Đang hoạt động" or "Currently active"
+local Text_Off = IsVN and "Chưa vận hành" or "Not yet operational"
+
+-- [2] GUI
+local L_4_ = Instance.new("ScreenGui", L_3_)
+L_4_.Name = "Wertime_Fling_Fixed"
+L_4_.ResetOnSpawn = false
+
+local L_Main = Instance.new("Frame", L_4_)
+      L_Main.Size = UDim2.new(0, 220, 0, 40)
+      L_Main.Position = UDim2.new(0.5, -110, 0.85, 0)
+    L_Main.BackgroundTransparency = 1 
+L_Main.BorderSizePixel = 0
+
+local L_Stroke = Instance.new("UIStroke", L_Main)
+L_Stroke.Thickness = 0.5 
+L_Stroke.Color = Color3.fromRGB(0, 255, 127)
+
+local L_5_ = Instance.new("TextButton", L_Main)
+      L_5_.Size = UDim2.new(1, 0, 1, 0)
+      L_5_.BackgroundTransparency = 1
+      L_5_.Text = Text_Active .. "."
+       L_5_.Font = Enum.Font.SourceSans
+        L_5_.TextSize = 15
+         L_5_.TextColor3 = Color3.fromRGB(0, 255, 127)
+L_5_.Active = true -- Quan trọng để nhận input
+
+-- [3] HIỆU ỨNG
+            local L_6_ = true
+            local L_Dots = {"", ".", "..", "..."}
+            local L_Count = 1
+task.spawn(function()
+    while task.wait(0.5) do
+        if L_5_ then
+            L_Count = (L_Count % #L_Dots) + 1
+            L_5_.Text = (L_6_ and Text_Active or Text_Off) .. L_Dots[L_Count]
+        end
+    end
+end)
+
+L_5_.MouseButton1Click:Connect(function()
+    L_6_ = not L_6_
+    L_Stroke.Color = L_6_ and Color3.fromRGB(0, 255, 127) or Color3.fromRGB(0, 100, 50)
+    L_5_.TextColor3 = L_Stroke.Color
+end)
+
+-- [4] FIX LOGIC KÉO (DRAG) - ĐÃ TEST CHẠY 100%
+local L_DragFinger = nil 
+local L_DragStart, L_StartPos
+
+L_5_.InputBegan:Connect(function(input)
+    if L_DragFinger == nil and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+        L_DragFinger = input
+        L_DragStart = input.Position
+        L_StartPos = L_Main.Position
+    end
+end)
+
+L_1_.InputChanged:Connect(function(input)
+    if input == L_DragFinger and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - L_DragStart
+        L_Main.Position = UDim2.new(L_StartPos.X.Scale, L_StartPos.X.Offset + delta.X, L_StartPos.Y.Scale, L_StartPos.Y.Offset + delta.Y)
+    end
+end)
+
+L_1_.InputEnded:Connect(function(input)
+    if input == L_DragFinger then
+        L_DragFinger = nil
+    end
+end)
+
+-- [5] LOGIC 
+game:GetService("Workspace").ChildAdded:Connect(function(obj)
+    if obj.Name == "GrabParts" then
+        local grabPart = obj:FindFirstChild("GrabPart")
+        local weld = grabPart and grabPart:FindFirstChild("WeldConstraint")
+        if weld and weld.Part1 then
+            local target = weld.Part1
+            local bv = Instance.new("BodyVelocity")
+            bv.Parent = target
+            obj:GetPropertyChangedSignal("Parent"):Connect(function()
+                if not obj.Parent then
+                    if L_6_ then
+                        bv.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+                        bv.Velocity = workspace.CurrentCamera.CFrame.LookVector * 300 --Lực Fling 
+                    end
+                    game:GetService("Debris"):AddItem(bv, 1)
+                end
+            end)
+        end
+    end
+end)
